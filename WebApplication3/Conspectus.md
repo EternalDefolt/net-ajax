@@ -1,22 +1,22 @@
 CONSPECTUS
 
-AbortController fetch
+AbortController + fetch
 
-1. Create controller: const c = new AbortController()
-2. Add signal to fetch: fetch(url, { signal: c.signal })
-3. Cancel: c.abort()
-4. Inbuilt timeout: AbortSignal.timeout(ms)
-5. React hook useFetch: useReducer, useEffect, cleanup
-6. safeFetch: timeout + signal, returns {aborted:true}
+1. Создаём контроллер: const controller = new AbortController()
+2. Передаём signal в fetch: fetch('/api/users', { signal: controller.signal })
+3. Отменяем запрос: controller.abort()
+4. Встроенный таймер: AbortSignal.timeout(ms) — не нужен ручной controller
+5. React хук useFetch: useReducer + useEffect + cleanup return () => controller.abort()
+6. safeFetch: поддержка timeout и signal, возвращает { aborted: true } при отмене
 
-Fetch abort pattern
+Паттерны отмены
 
-- Cancel old request before new one
-- Check error.name === 'AbortError'
-- useEffect cleanup return () => c.abort()
-- AbortSignal.any([s1, s2]) - wait first
+- Cancel old request перед новым: if (activeController) activeController.abort()
+- Проверка error.name === 'AbortError' — отмена — не ошибка, игнорируем
+- useEffect cleanup всегда возвращает функцию отмены
+- AbortSignal.any([s1, s2]) — сработает первый сигнал
 
-Files in repo:
+Файлы в репозитории:
 
-- fetch-abortcontroller.md - original task file
-- Conspectus.md - summary notes
+- fetch-abortcontroller.md — оригинальный файл из задания
+- Conspectus.md — краткие заметки по теме
