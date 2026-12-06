@@ -4,7 +4,7 @@
    - IBackgroundTaskQueue: QueueAsync (производитель), DequeueAsync (потребитель)
    - BackgroundTaskQueue: bounded channel, FullMode Wait, SingleReader True, SingleWriter False
    - QueueConsumerService: BackgroundService, цикл в ExecuteAsync, деqueue через Reader.ReadAsync
-   - Регистрация: singleton для очереди, hosted service для消费ра
+   - Регистрация: singleton для очереди, hosted service для consumer
 
 2. ThinClient HTTP
    - ApiResult<T>: IsSuccess, Data, Error, StatusCode
