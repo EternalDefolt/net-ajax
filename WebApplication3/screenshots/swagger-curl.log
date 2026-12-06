@@ -1,0 +1,41 @@
+=== Swagger (OpenApi) описание API
+$ curl -s -i http://localhost:5208/swagger/v1/swagger.json
+HTTP/1.1 200 OK
+Content-Type: application/json;charset=utf-8
+Date: Sun, 06 Dec 2026 15:17:29 GMT
+Server: Kestrel
+Transfer-Encoding: chunked
+
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "Orders Management API",
+    "description": "API для управления заказами магазина. Поддерживает создание, получение и отмену заказа, работает с ETag.",
+    "contact": {
+      "name": "API Support",
+      "email": "support@example.com"
+    },
+    "license": {
+      "name": "MIT",
+      "url": "https://opensource.org/licenses/MIT"
+    },
+    "version": "v1"
+  },
+  "paths": {
+    "/api/orders": {
+      "post": {
+        "tags": [
+          "OrdersApi"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrderRequest"
+              }
+            },
+... (вывод обрезан)
+
+=== Страница Swagger UI
+$ curl -s -o /dev/null -w '%{http_code}' http://localhost:5208/swagger/index.html
+200

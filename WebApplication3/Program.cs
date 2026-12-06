@@ -1,6 +1,7 @@
 // точка входа: база, репозитории, use cases и маршруты
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi.Models;
 using WebApplication3.Application.Common.Abstractions;
 using WebApplication3.Application.Orders.CancleOrder;
 using WebApplication3.Application.Orders.CreateOrder;
@@ -33,6 +34,27 @@ builder.Services.AddControllersWithViews()
         options.ViewLocationFormats.Add("/Web/Views/Shared/{0}.cshtml");
     });
 builder.Services.AddProblemDetails();
+
+// OpenApi: заголовок, версия, описание, контакты и лицензия в /swagger
+builder.Services.AddSwaggerGen(c =>
+{
+    c.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "Orders Management API",
+        Version = "v1",
+        Description = "API для управления заказами магазина. Поддерживает создание, получение и отмену заказа, работает с ETag.",
+        Contact = new OpenApiContact
+        {
+            Name = "API Support",
+            Email = "support@example.com"
+        },
+        License = new OpenApiLicense
+        {
+            Name = "MIT",
+            Url = new Uri("https://opensource.org/licenses/MIT")
+        }
+    });
+});
 
 var app = builder.Build();
 
@@ -67,6 +89,13 @@ else
 app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthorization();
+
+// страница Swagger и json-описание: /swagger
+app.UseSwagger();
+app.UseSwaggerUI(c =>
+{
+    c.SwaggerEndpoint("/swagger/v1/swagger.json", "Orders Management API v1");
+});
 
 app.MapControllerRoute(
     name: "default",
