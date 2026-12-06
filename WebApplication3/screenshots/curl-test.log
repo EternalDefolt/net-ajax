@@ -1,0 +1,70 @@
+Товар: 4a3d6544-31e5-4935-86fe-e15595d8a974
+=== 1. создание заказа
+$ curl -i -X POST http://localhost:5208/api/orders -H "Content-Type: application/json" -d '{"customerEmail":"student@example.com","items":[{"productId":"4a3d6544-31e5-4935-86fe-e15595d8a974","quantity":1}]}'
+HTTP/1.1 201 Created
+Content-Type: application/json; charset=utf-8
+Date: Sun, 06 Dec 2026 15:02:54 GMT
+Server: Kestrel
+Location: http://localhost:5208/api/orders/d15a32bd-a9de-48eb-b8c3-9b1a67f66d67
+Transfer-Encoding: chunked
+
+{"id":"d15a32bd-a9de-48eb-b8c3-9b1a67f66d67"}
+
+=== 2. GET заказа, сервер вернул ETag
+$ curl -i http://localhost:5208/api/orders/d15a32bd-a9de-48eb-b8c3-9b1a67f66d67
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+Date: Sun, 06 Dec 2026 15:02:54 GMT
+Server: Kestrel
+ETag: "4cd24cb52ede1255"
+Transfer-Encoding: chunked
+
+{"id":"d15a32bd-a9de-48eb-b8c3-9b1a67f66d67","customerEmail":"student@example.com","status":"Created","total":4500,"items":[{"productId":"4a3d6544-31e5-4935-86fe-e15595d8a974","name":"Клавиатура","price":4500,"quantity":1}]}
+
+=== 3. повторный GET с If-None-Match: 304, тело не передаётся
+$ curl -i http://localhost:5208/api/orders/d15a32bd-a9de-48eb-b8c3-9b1a67f66d67 -H 'If-None-Match: "4cd24cb52ede1255"'
+HTTP/1.1 304 Not Modified
+Date: Sun, 06 Dec 2026 15:02:54 GMT
+Server: Kestrel
+ETag: "4cd24cb52ede1255"
+
+
+=== 4. отмена без If-Match: 428 Precondition Required
+$ curl -i -X POST http://localhost:5208/api/orders/d15a32bd-a9de-48eb-b8c3-9b1a67f66d67/cancel
+HTTP/1.1 428 Precondition Required
+Content-Type: application/problem+json; charset=utf-8
+Date: Sun, 06 Dec 2026 15:02:54 GMT
+Server: Kestrel
+Transfer-Encoding: chunked
+
+{"title":"order.precondition_failed","status":428,"detail":"Сначала получите заказ с ETag и пришлите его в If-Match","instance":"/api/orders/d15a32bd-a9de-48eb-b8c3-9b1a67f66d67/cancel","errorType":"Conflict"}
+
+=== 5. отмена с чужим ETag: 412 Precondition Failed
+$ curl -i -X POST http://localhost:5208/api/orders/d15a32bd-a9de-48eb-b8c3-9b1a67f66d67/cancel -H 'If-Match: "deadbeefdeadbeef"'
+HTTP/1.1 412 Precondition Failed
+Content-Type: application/problem+json; charset=utf-8
+Date: Sun, 06 Dec 2026 15:02:54 GMT
+Server: Kestrel
+Transfer-Encoding: chunked
+
+{"title":"order.precondition_failed","status":412,"detail":"ETag устарел, заказ уже изменён. Получите актуальный GET","instance":"/api/orders/d15a32bd-a9de-48eb-b8c3-9b1a67f66d67/cancel","errorType":"Conflict"}
+
+=== 6. отмена с верным If-Match: 204 No Content
+$ curl -i -X POST http://localhost:5208/api/orders/d15a32bd-a9de-48eb-b8c3-9b1a67f66d67/cancel -H 'If-Match: "4cd24cb52ede1255"'
+HTTP/1.1 204 No Content
+Date: Sun, 06 Dec 2026 15:02:54 GMT
+Server: Kestrel
+ETag: "ed915a70572ae13d"
+
+
+=== 7. GET после отмены: новый ETag, Status = Cancelled
+$ curl -i http://localhost:5208/api/orders/d15a32bd-a9de-48eb-b8c3-9b1a67f66d67
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+Date: Sun, 06 Dec 2026 15:02:54 GMT
+Server: Kestrel
+ETag: "ed915a70572ae13d"
+Transfer-Encoding: chunked
+
+{"id":"d15a32bd-a9de-48eb-b8c3-9b1a67f66d67","customerEmail":"student@example.com","status":"Cancelled","total":4500,"items":[{"productId":"4a3d6544-31e5-4935-86fe-e15595d8a974","name":"Клавиатура","price":4500,"quantity":1}]}
+

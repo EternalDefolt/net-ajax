@@ -51,28 +51,80 @@ namespace WebApplication3.Api.Controllers
 
         [HttpGet("{id:guid}")]
         [ProducesResponseType(typeof(OrderResponse), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status304NotModified)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
         {
             var result = await _getOrder.ExecuteAsync(new GetOrderQuery(id), ct);
 
             return result.ToApiResult(this, dto =>
-                Ok(new OrderResponse(
-                    dto.Id,
-                    dto.CustomerEmail,
-                    dto.Total,
-                    dto.Items.Select(i => new OrderItemResponse(i.ProductId, i.Name, i.Price, i.Quantity)).ToList())));
+            {
+                var response = ToResponse(dto);
+                var etag = ETagHelper.Create(response);
+
+                // клиент уже видел эту версию, тело не отдаём
+                if (ETagHelper.Matches(Request.Headers.IfNoneMatch.ToString(), etag))
+                {
+                    Response.Headers.ETag = etag;
+                    return StatusCode(StatusCodes.Status304NotModified);
+                }
+
+                Response.Headers.ETag = etag;
+                return Ok(response);
+            });
         }
 
         [HttpPost("{id:guid}/cancel")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status412PreconditionFailed)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status428PreconditionRequired)]
         public async Task<IActionResult> Cancel(Guid id, CancellationToken ct)
         {
-            var result = await _cancelOrder.ExecuteAsync(new CancelOrderCommand(id), ct);
+            // если If-Match не передан, непонятно, какую версию клиент видел
+            var ifMatch = Request.Headers.IfMatch.ToString();
+            if (string.IsNullOrWhiteSpace(ifMatch))
+                return PreconditionProblem(StatusCodes.Status428PreconditionRequired,
+                    "Сначала получите заказ с ETag и пришлите его в If-Match");
 
-            return result.ToApiResult(this, _ => NoContent());
+            var current = await _getOrder.ExecuteAsync(new GetOrderQuery(id), ct);
+            if (!current.IsSuccess)
+                return current.ToApiResult(this, _ => NoContent());
+
+            var currentEtag = ETagHelper.Create(ToResponse(current.Value!));
+
+            // версия на сервере другая, клиент правит по устаревшим данным
+            if (!ETagHelper.Matches(ifMatch, currentEtag))
+                return PreconditionProblem(StatusCodes.Status412PreconditionFailed,
+                    "ETag устарел, заказ уже изменён. Получите актуальный GET");
+
+            var result = await _cancelOrder.ExecuteAsync(new CancelOrderCommand(id), ct);
+            if (!result.IsSuccess)
+                return result.ToApiResult(this, _ => NoContent());
+
+            var updated = await _getOrder.ExecuteAsync(new GetOrderQuery(id), ct);
+            if (updated.IsSuccess)
+                Response.Headers.ETag = ETagHelper.Create(ToResponse(updated.Value!));
+
+            return NoContent();
         }
+
+        private static OrderResponse ToResponse(OrderDto dto) => new(
+            dto.Id,
+            dto.CustomerEmail,
+            dto.Status.ToString(),
+            dto.Total,
+            dto.Items.Select(i => new OrderItemResponse(i.ProductId, i.Name, i.Price, i.Quantity)).ToList());
+
+        private IActionResult PreconditionProblem(int status, string detail) =>
+            StatusCode(status, new ProblemDetails
+            {
+                Title = "order.precondition_failed",
+                Detail = detail,
+                Status = status,
+                Instance = HttpContext.Request.Path,
+                Extensions = { ["errorType"] = "Conflict" }
+            });
     }
 }

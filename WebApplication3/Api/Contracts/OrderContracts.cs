@@ -10,6 +10,7 @@
     public sealed record OrderResponse(
         Guid Id,
         string CustomerEmail,
+        string Status,
         decimal Total,
         IReadOnlyList<OrderItemResponse> Items);
 

@@ -73,9 +73,24 @@
                 event.preventDefault();
                 if (!confirm('Отменить заказ?')) return;
 
+                // сначала берём актуальный ETag, потом отменяем с If-Match
+                const current = await fetch('/api/orders/@Model.Id', {
+                    headers: { 'Accept': 'application/json' }
+                });
+
+                if (!current.ok) {
+                    alert('Не удалось получить заказ');
+                    return;
+                }
+
+                const etag = current.headers.get('ETag');
+
                 const response = await fetch('/api/orders/@Model.Id/cancel', {
                     method: 'POST',
-                    headers: { 'Accept': 'application/json' }
+                    headers: {
+                        'Accept': 'application/json',
+                        'If-Match': etag
+                    }
                 });
 
                 if (response.ok) {
